@@ -6,6 +6,6 @@ namespace TrustComponent\Generated\Modules;
 
 final class SdkVersion
 {
-    public const SDK = '0.0.1-beta.3';
-    public const API = '0.0.1-beta.3';
+    public const SDK = '0.0.1-beta.4';
+    public const API = '0.0.1-beta.4';
 }
