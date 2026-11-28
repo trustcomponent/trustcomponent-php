@@ -21,17 +21,18 @@ $result = $tc->captcha()->getVerificationResult($_POST['tc-verification-token'])
 if ($result->getVerificationPassed()) { /* … */ }
 ```
 
-Create the API key (`ak_…`) in the dashboard under the project's API keys. The key decides which modules the client can use.
+Create the API key (`ak_…`) in the dashboard under the project's API keys, or under the agency's API keys to reach its client projects. The key decides which projects and modules the client can use.
 
 ## Every module
 
 The client is `module → resource → operation`, with the same names in every language:
 
 ```php
-$tc->analytics()->websites()->getWebsites();
-$tc->taxValidation()->validations()->createValidation(new TaxValidationValidationCreateParams(['countryCode' => 'DE', 'rawValue' => 'DE811569869']));
+$project = $tc->platform()->projects()->getProjects()->getContent()[0];
+$tc->analytics()->websites()->getWebsites($project->getId());
+$tc->taxValidation()->validations()->createValidation($project->getId(), new TaxValidationValidationCreateParams(['countryCode' => 'DE', 'rawValue' => 'DE811569869']));
 $tc->monitoring()->heartbeats()->pingHeartbeat($serviceId, $monitorId);
-$tc->platform()->events()->getEvents();
+$tc->platform()->events()->getEventsOfProject($project->getId());
 ```
 
 The full reference of every operation is at https://docs.trustcomponent.com.
@@ -53,7 +54,7 @@ Every request names the SDK in `User-Agent` and `TrustComponent-Sdk`, together w
 ## Errors
 
 Every error is a `TrustComponent\Exception\TrustComponentException` carrying the HTTP status and the stable `code` of the API:
-`InvalidRequestException`, `AuthenticationException`, `PermissionException`, `PlanLimitException`, `NotFoundException`, `ConflictException`, `GoneException`, `RateLimitException`, `ServerException`, `ConnectionException`, `OperationRetiredException`, `VerificationTokenInvalidException`.
+`InvalidRequestException`, `AuthenticationException`, `PermissionException`, `PlanLimitException`, `LockedException`, `NotFoundException`, `ConflictException`, `GoneException`, `RateLimitException`, `ServerException`, `ConnectionException`, `OperationRetiredException`, `VerificationTokenInvalidException`.
 
 ```php
 try {

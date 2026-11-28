@@ -10,6 +10,7 @@ lib/Api/AnalyticsWebsitesApi.php
 lib/Api/CaptchaVerificationsApi.php
 lib/Api/MonitoringHeartbeatsApi.php
 lib/Api/PlatformEventsApi.php
+lib/Api/PlatformProjectsApi.php
 lib/Api/TaxValidationSchedulesApi.php
 lib/Api/TaxValidationValidationResultsApi.php
 lib/Api/TaxValidationValidationsApi.php
@@ -59,6 +60,10 @@ lib/Model/PlatformEventOrigin.php
 lib/Model/PlatformEventRef.php
 lib/Model/PlatformEventSourceEnum.php
 lib/Model/PlatformEventsPage.php
+lib/Model/PlatformProject.php
+lib/Model/PlatformProjectModuleEnum.php
+lib/Model/PlatformProjectRoleEnum.php
+lib/Model/PlatformProjectsPage.php
 lib/Model/TaxValidationMatchStatusEnum.php
 lib/Model/TaxValidationProviderEnum.php
 lib/Model/TaxValidationProviderStatusEnum.php

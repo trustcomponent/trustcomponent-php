@@ -7,6 +7,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use TrustComponent\Exception\ConflictException;
+use TrustComponent\Exception\LockedException;
 use TrustComponent\Exception\NotFoundException;
 use TrustComponent\Exception\OperationRetiredException;
 use TrustComponent\Exception\RateLimitException;
@@ -55,7 +56,7 @@ final class TrustComponentTest extends TestCase
         $result = $this->client(self::verificationResult())->captcha()->getVerificationResult(base64_encode(json_encode(['verificationId' => self::ID, 'clientFailover' => true])));
 
         self::assertTrue($result->getVerificationPassed());
-        self::assertSame('/captcha/v2/verifications/' . self::ID . '/results', $this->requests[0]->getUri()->getPath());
+        self::assertSame('/captcha/v3/verifications/' . self::ID . '/results', $this->requests[0]->getUri()->getPath());
         self::assertSame('clientFailover=true', $this->requests[0]->getUri()->getQuery());
         self::assertSame('Bearer ak_test', $this->requests[0]->getHeaderLine('Authorization'));
         self::assertStringStartsWith('trustcomponent-php/', $this->requests[0]->getHeaderLine('User-Agent'));
@@ -99,6 +100,16 @@ final class TrustComponentTest extends TestCase
         } catch (NotFoundException $e) {
             self::assertSame('validation_result_not_found', $e->errorCode);
             self::assertSame(404, $e->status);
+        }
+    }
+
+    public function testAProjectLockedByTrustComponentIsItsOwnException(): void
+    {
+        try {
+            $this->client(self::problem(423, 'project_locked'))->taxValidation()->validationResults()->getValidationResult(self::ID);
+            self::fail('expected a LockedException');
+        } catch (LockedException $e) {
+            self::assertSame('project_locked', $e->errorCode);
         }
     }
 

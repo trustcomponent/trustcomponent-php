@@ -81,15 +81,18 @@ Class | Method | HTTP request | Description
 *AnalyticsWebsitesApi* | [**getWebsiteStatsConversions**](docs/Api/AnalyticsWebsitesApi.md#getwebsitestatsconversions) | **GET** /analytics/v1/websites/{websiteId}/stats/conversions | Returns the conversions of every goal of a website
 *AnalyticsWebsitesApi* | [**getWebsiteStatsOverview**](docs/Api/AnalyticsWebsitesApi.md#getwebsitestatsoverview) | **GET** /analytics/v1/websites/{websiteId}/stats/overview | Returns the key figures of a website for a time range and the period before it
 *AnalyticsWebsitesApi* | [**getWebsiteStatsTimeseries**](docs/Api/AnalyticsWebsitesApi.md#getwebsitestatstimeseries) | **GET** /analytics/v1/websites/{websiteId}/stats/timeseries | Returns the key figures of a website per hour or per day
-*AnalyticsWebsitesApi* | [**getWebsites**](docs/Api/AnalyticsWebsitesApi.md#getwebsites) | **GET** /analytics/v1/websites | Lists the websites of the subscription of the API key
-*CaptchaVerificationsApi* | [**getResult**](docs/Api/CaptchaVerificationsApi.md#getresult) | **GET** /captcha/v2/verifications/{verificationId}/results | Returns the result of a verification
+*AnalyticsWebsitesApi* | [**getWebsites**](docs/Api/AnalyticsWebsitesApi.md#getwebsites) | **GET** /analytics/v2/projects/{projectId}/websites | Lists the websites of a project
+*CaptchaVerificationsApi* | [**getResult**](docs/Api/CaptchaVerificationsApi.md#getresult) | **GET** /captcha/v3/verifications/{verificationId}/results | Returns the result of a verification
 *MonitoringHeartbeatsApi* | [**pingHeartbeat**](docs/Api/MonitoringHeartbeatsApi.md#pingheartbeat) | **POST** /monitoring/v1/heartbeats/{serviceId}/{monitorId} | Registers a heartbeat ping of a heartbeat monitor
 *PlatformEventsApi* | [**getEvents**](docs/Api/PlatformEventsApi.md#getevents) | **GET** /platform/v1/events | Returns the audit log events of a time range
-*TaxValidationSchedulesApi* | [**createSchedule**](docs/Api/TaxValidationSchedulesApi.md#createschedule) | **POST** /taxvalidation/v1/schedules | Creates a recurring validation schedule via API key (countryCode + rawValue; TaxIdentifier derived server-side)
+*PlatformEventsApi* | [**getEventsOfAgency**](docs/Api/PlatformEventsApi.md#geteventsofagency) | **GET** /platform/v1/agencies/{agencyId}/events | Returns the audit log events of an agency
+*PlatformEventsApi* | [**getEventsOfProject**](docs/Api/PlatformEventsApi.md#geteventsofproject) | **GET** /platform/v1/projects/{projectId}/events | Returns the audit log events of a project
+*PlatformProjectsApi* | [**getProjects**](docs/Api/PlatformProjectsApi.md#getprojects) | **GET** /platform/v1/projects | Lists the projects the API key reaches
+*TaxValidationSchedulesApi* | [**createSchedule**](docs/Api/TaxValidationSchedulesApi.md#createschedule) | **POST** /taxvalidation/v2/projects/{projectId}/schedules | Creates a recurring validation schedule for a project
 *TaxValidationSchedulesApi* | [**deleteSchedule**](docs/Api/TaxValidationSchedulesApi.md#deleteschedule) | **DELETE** /taxvalidation/v1/schedules/{scheduleId} | Stops and removes a recurring validation schedule
 *TaxValidationValidationResultsApi* | [**getValidationResult**](docs/Api/TaxValidationValidationResultsApi.md#getvalidationresult) | **GET** /taxvalidation/v1/validation-results/{validationResultId} | Returns a single validation result (e.g. the one referenced in a webhook notification)
-*TaxValidationValidationsApi* | [**createValidation**](docs/Api/TaxValidationValidationsApi.md#createvalidation) | **POST** /taxvalidation/v1/validations | Submits a validation request via API key (programmatic integration)
-*TaxValidationValidationsApi* | [**createValidationBatch**](docs/Api/TaxValidationValidationsApi.md#createvalidationbatch) | **POST** /taxvalidation/v1/validations/batch | Submits multiple validation requests in one call via API key
+*TaxValidationValidationsApi* | [**createValidation**](docs/Api/TaxValidationValidationsApi.md#createvalidation) | **POST** /taxvalidation/v2/projects/{projectId}/validations | Validates a tax identifier for a project
+*TaxValidationValidationsApi* | [**createValidationBatch**](docs/Api/TaxValidationValidationsApi.md#createvalidationbatch) | **POST** /taxvalidation/v2/projects/{projectId}/validations/batch | Submits multiple validation requests for a project in one call
 
 ## Models
 
@@ -134,6 +137,10 @@ Class | Method | HTTP request | Description
 - [PlatformEventRef](docs/Model/PlatformEventRef.md)
 - [PlatformEventSourceEnum](docs/Model/PlatformEventSourceEnum.md)
 - [PlatformEventsPage](docs/Model/PlatformEventsPage.md)
+- [PlatformProject](docs/Model/PlatformProject.md)
+- [PlatformProjectModuleEnum](docs/Model/PlatformProjectModuleEnum.md)
+- [PlatformProjectRoleEnum](docs/Model/PlatformProjectRoleEnum.md)
+- [PlatformProjectsPage](docs/Model/PlatformProjectsPage.md)
 - [TaxValidationMatchStatusEnum](docs/Model/TaxValidationMatchStatusEnum.md)
 - [TaxValidationProviderEnum](docs/Model/TaxValidationProviderEnum.md)
 - [TaxValidationProviderStatusEnum](docs/Model/TaxValidationProviderStatusEnum.md)
@@ -180,6 +187,6 @@ vendor/bin/phpunit
 
 This PHP package is automatically generated by the [OpenAPI Generator](https://openapi-generator.tech) project:
 
-- API version: `0.0.1-beta.2`
+- API version: `0.0.1-beta.3`
     - Generator version: `7.24.0`
 - Build package: `org.openapitools.codegen.languages.PhpClientCodegen`

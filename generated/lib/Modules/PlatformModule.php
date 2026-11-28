@@ -6,15 +6,23 @@ namespace TrustComponent\Generated\Modules;
 
 use GuzzleHttp\ClientInterface;
 use TrustComponent\Generated\Configuration;
+use TrustComponent\Generated\Api\PlatformProjectsApi;
 use TrustComponent\Generated\Api\PlatformEventsApi;
 
 class PlatformModule
 {
+    private PlatformProjectsApi $projects;
     private PlatformEventsApi $events;
 
     public function __construct(ClientInterface $client, Configuration $configuration)
     {
+        $this->projects = new PlatformProjectsApi($client, $configuration);
         $this->events = new PlatformEventsApi($client, $configuration);
+    }
+
+    public function projects(): PlatformProjectsApi
+    {
+        return $this->projects;
     }
 
     public function events(): PlatformEventsApi
