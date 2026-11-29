@@ -6,12 +6,16 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request;
 use TrustComponent\Exception\ConflictException;
+use TrustComponent\Exception\ConnectionException;
 use TrustComponent\Exception\LockedException;
 use TrustComponent\Exception\NotFoundException;
 use TrustComponent\Exception\OperationRetiredException;
 use TrustComponent\Exception\RateLimitException;
 use TrustComponent\Exception\VerificationTokenInvalidException;
+use TrustComponent\Model\TaxValidationValidationCreateParams;
 use TrustComponent\TrustComponent;
 
 final class TrustComponentTest extends TestCase
@@ -23,7 +27,7 @@ final class TrustComponentTest extends TestCase
     /** @var list<string> */
     private array $warnings = [];
 
-    private function client(Response ...$responses): TrustComponent
+    private function client(Response|\Throwable ...$responses): TrustComponent
     {
         $mock = new MockHandler($responses);
         $handler = function (RequestInterface $request, array $options) use ($mock) {
@@ -37,9 +41,9 @@ final class TrustComponentTest extends TestCase
     private static function verificationResult(array $headers = []): Response
     {
         return new Response(200, ['Content-Type' => 'application/json'] + $headers, json_encode([
-            'captchaId' => self::ID, 'verificationId' => self::ID, 'verificationPassed' => true, 'score' => 0.3,
-            'decisionType' => 'STANDARD', 'decisionAction' => 'ALLOW', 'gatewayFailoverActive' => false, 'riskScoringEnabled' => true,
-            'minimalDataModeEnabled' => false, 'origin' => 'https://example.com', 'ipAddress' => '1.2.3.4', 'countryCode' => 'DE',
+            'captchaId' => self::ID, 'verificationId' => self::ID, 'isVerificationPassed' => true, 'score' => 0.3,
+            'decisionType' => 'STANDARD', 'decisionAction' => 'ALLOW', 'isGatewayFailoverActive' => false, 'isRiskScoringEnabled' => true,
+            'isMinimalDataModeEnabled' => false, 'origin' => 'https://example.com', 'ipAddress' => '1.2.3.4', 'countryCode' => 'DE',
             'deviceFamily' => 'Desktop', 'operatingSystem' => 'Linux', 'browser' => 'Firefox',
             'verificationStartedAt' => '2020-01-01T13:30:05.941Z', 'verificationFinishedAt' => '2020-01-01T13:30:05.941Z',
             'resultExpiresAt' => '2020-01-01T13:30:05.941Z', 'resultFirstFetchedAt' => '2020-01-01T13:30:05.941Z', 'resultLastFetchedAt' => '2020-01-01T13:30:05.941Z',
@@ -55,7 +59,7 @@ final class TrustComponentTest extends TestCase
     {
         $result = $this->client(self::verificationResult())->captcha()->getVerificationResult(base64_encode(json_encode(['verificationId' => self::ID, 'clientFailover' => true])));
 
-        self::assertTrue($result->getVerificationPassed());
+        self::assertTrue($result->getIsVerificationPassed());
         self::assertSame('/captcha/v3/verifications/' . self::ID . '/results', $this->requests[0]->getUri()->getPath());
         self::assertSame('clientFailover=true', $this->requests[0]->getUri()->getQuery());
         self::assertSame('Bearer ak_test', $this->requests[0]->getHeaderLine('Authorization'));
@@ -80,6 +84,43 @@ final class TrustComponentTest extends TestCase
         $this->client(new Response(503), new Response(429, ['Retry-After' => '0']), self::verificationResult())->captcha()->verifications()->getResult(self::ID);
 
         self::assertCount(3, $this->requests);
+    }
+
+    public function testEveryWriteCarriesOneIdempotencyKeyTheSameOnEveryRetryAndAKeyOfTheCallerWins(): void
+    {
+        $created = new Response(201, ['Content-Type' => 'application/json'], json_encode([
+            'validationRequestId' => self::ID, 'taxIdentifierId' => self::ID, 'status' => 'PENDING', 'input' => ['countryCode' => 'DE', 'rawValue' => 'DE123456789'],
+        ]));
+        $params = new TaxValidationValidationCreateParams(['country_code' => 'DE', 'raw_value' => 'DE123456789']);
+        $validations = $this->client(new Response(503), new Response(502), $created, clone $created, clone $created, self::verificationResult())->taxValidation()->validations();
+
+        $validations->createValidation(self::ID, $params);
+        $validations->createValidation(self::ID, $params);
+        TrustComponent::withIdempotencyKey('order-4711', fn () => $validations->createValidation(self::ID, $params));
+        $this->client(self::verificationResult())->captcha()->verifications()->getResult(self::ID);
+
+        $keys = array_map(fn (RequestInterface $r) => $r->getHeaderLine('Idempotency-Key'), $this->requests);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $keys[0]);
+        self::assertSame([$keys[0], $keys[0], $keys[0]], array_slice($keys, 0, 3));
+        self::assertNotSame($keys[0], $keys[3]);
+        self::assertSame('order-4711', $keys[4]);
+        self::assertSame('', $keys[5]);
+    }
+
+    public function testALostConnectionIsRetriedAndOnlyThenAConnectionException(): void
+    {
+        $lost = fn () => new ConnectException('cURL error 28: Operation timed out', new Request('GET', 'http://localhost'));
+        $this->client($lost(), $lost(), self::verificationResult())->captcha()->verifications()->getResult(self::ID);
+        self::assertCount(3, $this->requests);
+
+        $this->requests = [];
+        try {
+            $this->client($lost(), $lost(), $lost())->captcha()->verifications()->getResult(self::ID);
+            self::fail('expected a ConnectionException');
+        } catch (ConnectionException $e) {
+            self::assertSame(0, $e->status);
+            self::assertCount(3, $this->requests);
+        }
     }
 
     public function testA429WithoutRetryAfterIsFinalAndNotRetried(): void
@@ -130,5 +171,13 @@ final class TrustComponentTest extends TestCase
         self::assertStringContainsString('15 Jul 2027', $this->warnings[0]);
         $this->expectException(OperationRetiredException::class);
         $tc->platform()->events()->getEvents();
+    }
+
+    public function testAnIntegrationThatIsNotNameSlashVersionFailsWhenTheClientIsBuilt(): void
+    {
+        \TrustComponent\TrustComponent::builder('ak_test')->integration('trustcomponent-wordpress-plugin/1.2.3')->build();
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('integration must look like name/version');
+        \TrustComponent\TrustComponent::builder('ak_test')->integration('My Plugin')->build();
     }
 }

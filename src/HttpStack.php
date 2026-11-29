@@ -14,15 +14,35 @@ use TrustComponent\Exception\TrustComponentException;
 /**
  * The single HTTP path of the SDK: adds key and metadata, retries what the API reserves for retries
  * (429 with Retry-After, 502/503/504, no response at all), warns once per deprecated operation and turns every
- * other non-2xx answer into a typed TrustComponentException before the generated code sees it.
+ * other non-2xx answer into a typed TrustComponentException before the generated code sees it. Every write carries an
+ * Idempotency-Key (the caller's or a new one) that stays the same across the retries, so a retry never acts twice.
  */
 final class HttpStack
 {
     private const RETRYABLE_STATUS = [502, 503, 504];
     private const MAX_RETRY_AFTER_SECONDS = 60;
+    private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
     /** @var array<string, true> */
     private static array $warnedOperations = [];
+
+    private static ?string $scopedIdempotencyKey = null;
+
+    /**
+     * @template T
+     * @param callable(): T $call
+     * @return T
+     */
+    public static function withIdempotencyKey(string $key, callable $call): mixed
+    {
+        $outer = self::$scopedIdempotencyKey;
+        self::$scopedIdempotencyKey = $key;
+        try {
+            return $call();
+        } finally {
+            self::$scopedIdempotencyKey = $outer;
+        }
+    }
 
     /** @param callable(string): void $logger */
     public static function create(string $apiKey, string $userAgent, string $sdkHeader, int $maxRetries, bool $deprecationWarnings, $logger, ?callable $handler = null): HandlerStack
@@ -33,8 +53,13 @@ final class HttpStack
             ->withHeader('Authorization', "Bearer {$apiKey}")
             ->withHeader('User-Agent', $userAgent)
             ->withHeader('TrustComponent-Sdk', $sdkHeader)), 'tc_headers');
-        $stack->push(Middleware::retry(self::decider($maxRetries), self::delay()), 'tc_retry');
+        // Outside the retry, so every attempt of one call carries the same key.
+        $stack->push(Middleware::mapRequest(static fn (RequestInterface $request) => in_array($request->getMethod(), self::WRITE_METHODS, true) && !$request->hasHeader('Idempotency-Key')
+            ? $request->withHeader('Idempotency-Key', self::$scopedIdempotencyKey ?? self::newIdempotencyKey())
+            : $request), 'tc_idempotency');
+        // The connection mapping has to wrap the retry, otherwise it renames a ConnectException before the retry sees it.
         $stack->push(self::connectionErrors(), 'tc_connection');
+        $stack->push(Middleware::retry(self::decider($maxRetries), self::delay()), 'tc_retry');
         return $stack;
     }
 
@@ -93,6 +118,14 @@ final class HttpStack
                 return Create::rejectionFor($reason);
             },
         );
+    }
+
+    private static function newIdempotencyKey(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 
     private static function retryAfterSeconds(ResponseInterface $response): ?int

@@ -6,7 +6,7 @@ final class TrustComponentBuilder
 {
     private string $host = 'https://api.trustcomponent.com';
     private float $connectTimeout = 3.0;
-    private float $timeout = 10.0;
+    private float $timeout = 30.0;
     private ?string $proxy = null;
     private int $maxRetries = 2;
     private bool $deprecationWarnings = true;
@@ -49,6 +49,9 @@ final class TrustComponentBuilder
 
     public function build(): TrustComponent
     {
+        if ($this->integration !== null && preg_match('#^[a-z0-9][a-z0-9._-]{0,49}/\S{1,32}$#D', $this->integration) !== 1) {
+            throw new \InvalidArgumentException('integration must look like name/version, e.g. my-plugin/1.2.0');
+        }
         return new TrustComponent($this->apiKey, $this);
     }
 

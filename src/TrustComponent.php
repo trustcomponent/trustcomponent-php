@@ -3,12 +3,6 @@
 namespace TrustComponent;
 
 use GuzzleHttp\Client;
-use TrustComponent\Generated\Configuration;
-use TrustComponent\Generated\Modules\AnalyticsModule;
-use TrustComponent\Generated\Modules\MonitoringModule;
-use TrustComponent\Generated\Modules\PlatformModule;
-use TrustComponent\Generated\Modules\SdkVersion;
-use TrustComponent\Generated\Modules\TaxValidationModule;
 
 /**
  * Entry point of the SDK. `new TrustComponent('ak_…')` is all most integrations need;
@@ -45,6 +39,18 @@ final class TrustComponent
         $this->monitoring = new MonitoringModule($client, $configuration);
         $this->taxValidation = new TaxValidationModule($client, $configuration);
         $this->platform = new PlatformModule($client, $configuration);
+    }
+
+    /**
+     * Sends the writes made inside $call with your own Idempotency-Key, e.g. your order number, instead of a new one per call.
+     *
+     * @template T
+     * @param callable(): T $call
+     * @return T
+     */
+    public static function withIdempotencyKey(string $key, callable $call): mixed
+    {
+        return HttpStack::withIdempotencyKey($key, $call);
     }
 
     public static function builder(string $apiKey): TrustComponentBuilder

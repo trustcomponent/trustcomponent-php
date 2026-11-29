@@ -3,8 +3,7 @@
 namespace TrustComponent;
 
 use TrustComponent\Exception\VerificationTokenInvalidException;
-use TrustComponent\Generated\Model\CaptchaVerificationResult;
-use TrustComponent\Generated\Modules\CaptchaModuleBase;
+use TrustComponent\Model\CaptchaVerificationResult;
 
 class CaptchaModule extends CaptchaModuleBase
 {

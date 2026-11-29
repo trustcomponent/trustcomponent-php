@@ -21,14 +21,14 @@ class TrustComponentException extends \RuntimeException
     {
         $code = isset($problem['code']) && is_string($problem['code']) ? $problem['code'] : null;
         $detail = isset($problem['detail']) && is_string($problem['detail']) ? $problem['detail'] : null;
-        $message = "TrustComponent API answered {$status}" . ($code ? " ({$code})" : '') . ($detail ? ": {$detail}" : '');
+        $message = $status === 407 ? 'The proxy answered 407 Proxy Authentication Required: check the proxy credentials' : "TrustComponent API answered {$status}" . ($code ? " ({$code})" : '') . ($detail ? ": {$detail}" : '');
         if ($status === 410 && $code === 'operation_retired') {
             return new OperationRetiredException("{$message}. Update the TrustComponent SDK.", $status, $code, $detail);
         }
         $class = match (true) {
             $status === 400, $status === 422 => InvalidRequestException::class,
             $status === 401 => AuthenticationException::class,
-            $status === 402 => PlanLimitException::class,
+            $status === 402 => PaymentRequiredException::class,
             $status === 403 => PermissionException::class,
             $status === 404 => NotFoundException::class,
             $status === 409, $status === 412 => ConflictException::class,

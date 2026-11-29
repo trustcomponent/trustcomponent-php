@@ -8,9 +8,19 @@
         "source": "https://github.com/trustcomponent/trustcomponent-php"
     },
     "authors": [
-        { "name": "Trustcaptcha GmbH", "email": "mail@trustcomponent.com" }
+        {
+            "name": "Trustcaptcha GmbH",
+            "email": "mail@trustcomponent.com"
+        }
     ],
-    "keywords": ["trustcomponent", "trustcaptcha", "captcha", "analytics", "monitoring", "vat"],
+    "keywords": [
+        "trustcomponent",
+        "trustcaptcha",
+        "captcha",
+        "analytics",
+        "monitoring",
+        "vat"
+    ],
     "require": {
         "php": "^8.1",
         "ext-json": "*",
@@ -22,14 +32,24 @@
     },
     "autoload": {
         "psr-4": {
-            "TrustComponent\\": "src/",
-            "TrustComponent\\Generated\\": "generated/lib/"
+            "TrustComponent\\": [
+                "src/",
+                "api/lib/"
+            ]
         }
     },
     "autoload-dev": {
-        "psr-4": { "TrustComponent\\Tests\\": "tests/" }
+        "psr-4": {
+            "TrustComponent\\Tests\\": "tests/"
+        }
     },
     "scripts": {
         "test": "phpunit tests"
+    },
+    "archive": {
+        "exclude": [
+            "/tests",
+            "/phpunit.xml*"
+        ]
     }
 }
