@@ -7,6 +7,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use TrustComponent\Exception\ConflictException;
 use TrustComponent\Exception\ConnectionException;
@@ -14,6 +15,7 @@ use TrustComponent\Exception\LockedException;
 use TrustComponent\Exception\NotFoundException;
 use TrustComponent\Exception\OperationRetiredException;
 use TrustComponent\Exception\RateLimitException;
+use TrustComponent\Exception\TrustComponentException;
 use TrustComponent\Exception\VerificationTokenInvalidException;
 use TrustComponent\Model\TaxValidationValidationCreateParams;
 use TrustComponent\TrustComponent;
@@ -179,5 +181,80 @@ final class TrustComponentTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('integration must look like name/version');
         \TrustComponent\TrustComponent::builder('ak_test')->integration('My Plugin')->build();
+    }
+
+    public function testAFailedCertificateCheckIsRetriedAndThenAConnectionException(): void
+    {
+        $untrusted = fn () => new RequestException('cURL error 60: SSL certificate problem: self-signed certificate', new Request('GET', 'https://localhost'));
+        try {
+            $this->client($untrusted(), $untrusted(), $untrusted())->captcha()->verifications()->getResult(self::ID);
+            self::fail('expected a ConnectionException');
+        } catch (ConnectionException $e) {
+            self::assertInstanceOf(RequestException::class, $e->getPrevious());
+            self::assertCount(3, $this->requests);
+        }
+    }
+
+    public function testAnUntrustedCertificateOfARealServerIsAConnectionExceptionWithTheOriginalAsPrevious(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $certificate = openssl_csr_sign(openssl_csr_new(['commonName' => '127.0.0.1'], $key), null, $key, 1);
+        openssl_x509_export($certificate, $pem);
+        openssl_pkey_export($key, $privateKey);
+        $file = tempnam(sys_get_temp_dir(), 'tc-tls');
+        file_put_contents($file, $pem . $privateKey);
+        $server = proc_open([PHP_BINARY, '-r', '$s = stream_socket_server("tls://127.0.0.1:0", $n, $m, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, stream_context_create(["ssl" => ["local_cert" => $argv[1]]]));'
+            . ' echo stream_socket_get_name($s, false), "\n"; while (true) { $c = @stream_socket_accept($s, 30); if ($c) fclose($c); }', $file], [1 => ['pipe', 'w']], $pipes);
+        try {
+            $address = trim(fgets($pipes[1]));
+            $tc = TrustComponent::builder('ak_test')->host("https://{$address}")->maxRetries(0)->build();
+            $tc->captcha()->verifications()->getResult(self::ID);
+            self::fail('expected a ConnectionException');
+        } catch (ConnectionException $e) {
+            self::assertSame(0, $e->status);
+            self::assertInstanceOf(RequestException::class, $e->getPrevious());
+            self::assertStringContainsString('cURL error 60', $e->getPrevious()->getMessage());
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+            unlink($file);
+        }
+    }
+
+    public function testAnUnreachableHostIsAConnectionException(): void
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $address = stream_socket_get_name($socket, false);
+        fclose($socket);
+        try {
+            TrustComponent::builder('ak_test')->host("http://{$address}")->maxRetries(0)->build()->captcha()->verifications()->getResult(self::ID);
+            self::fail('expected a ConnectionException');
+        } catch (ConnectionException $e) {
+            self::assertInstanceOf(ConnectException::class, $e->getPrevious());
+        }
+    }
+
+    public function testAnAnswerThatCannotBeReadIsAConnectionExceptionAndNotRetried(): void
+    {
+        try {
+            $this->client(new Response(200, ['Content-Type' => 'application/json'], '<html>proxy login</html>'), self::verificationResult())->captcha()->verifications()->getResult(self::ID);
+            self::fail('expected a ConnectionException');
+        } catch (ConnectionException $e) {
+            self::assertInstanceOf(TrustComponentException::class, $e);
+            self::assertSame(0, $e->status);
+            self::assertInstanceOf(\JsonException::class, $e->getPrevious());
+            self::assertCount(1, $this->requests);
+        }
+    }
+
+    public function testARetryAfterOfMoreThanSixtySecondsOnA503IsNotWaitedFor(): void
+    {
+        try {
+            $this->client(new Response(503, ['Retry-After' => '3600']), self::verificationResult())->captcha()->verifications()->getResult(self::ID);
+            self::fail('expected a ServerException');
+        } catch (TrustComponentException $e) {
+            self::assertSame(503, $e->status);
+            self::assertCount(1, $this->requests);
+        }
     }
 }

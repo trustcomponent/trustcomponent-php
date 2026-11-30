@@ -38,7 +38,7 @@ final class TrustComponentBuilder
     /** Logs a warning once per deprecated operation; off for quiet logs. */
     public function deprecationWarnings(bool $enabled): self { $this->deprecationWarnings = $enabled; return $this; }
 
-    /** Name and version of the plugin or product built on the SDK, e.g. `wordpress-plugin/1.2.0`. */
+    /** Name and version of the plugin or application built on the SDK, e.g. `wordpress-plugin/1.2.0`. */
     public function integration(string $integration): self { $this->integration = $integration; return $this; }
 
     /** @param callable(string): void $logger */

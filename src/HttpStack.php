@@ -3,6 +3,7 @@
 namespace TrustComponent;
 
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Promise\Create;
@@ -86,17 +87,17 @@ final class HttpStack
             if ($retries >= $maxRetries) {
                 return false;
             }
-            if ($error instanceof ConnectException) {
+            if (self::isWithoutResponse($error)) {
                 return true;
             }
             if ($response === null) {
                 return false;
             }
-            if (in_array($response->getStatusCode(), self::RETRYABLE_STATUS, true)) {
-                return true;
-            }
             $retryAfter = self::retryAfterSeconds($response);
-            return $response->getStatusCode() === 429 && $retryAfter !== null && $retryAfter <= self::MAX_RETRY_AFTER_SECONDS;
+            if ($retryAfter !== null && $retryAfter > self::MAX_RETRY_AFTER_SECONDS) {
+                return false;
+            }
+            return in_array($response->getStatusCode(), self::RETRYABLE_STATUS, true) || ($response->getStatusCode() === 429 && $retryAfter !== null);
         };
     }
 
@@ -112,12 +113,19 @@ final class HttpStack
     {
         return static fn (callable $next) => static fn (RequestInterface $request, array $options) => $next($request, $options)->otherwise(
             static function ($reason) {
-                if ($reason instanceof ConnectException) {
+                if (self::isWithoutResponse($reason)) {
                     throw new ConnectionException('TrustComponent API not reachable: ' . $reason->getMessage(), 0, null, null, null, $reason);
                 }
                 return Create::rejectionFor($reason);
             },
         );
+    }
+
+    // Guzzle reports only some cURL failures as ConnectException; a failed certificate check (cURL 60) or an empty
+    // reply (cURL 52) is a RequestException without a response.
+    private static function isWithoutResponse(mixed $error): bool
+    {
+        return $error instanceof ConnectException || ($error instanceof RequestException && !$error->hasResponse());
     }
 
     private static function newIdempotencyKey(): string

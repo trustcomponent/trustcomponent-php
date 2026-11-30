@@ -60,6 +60,7 @@ Every request names the SDK in `User-Agent` and `TrustComponent-Sdk`, together w
 
 Every error is a `TrustComponent\Exception\TrustComponentException` carrying the HTTP status and the stable `code` of the API:
 `InvalidRequestException`, `AuthenticationException`, `PermissionException`, `PaymentRequiredException`, `LockedException`, `NotFoundException`, `ConflictException`, `GoneException`, `RateLimitException`, `ServerException`, `ConnectionException`, `OperationRetiredException`, `VerificationTokenInvalidException`.
+`ConnectionException` means no usable answer arrived (timeout, DNS, connection refused, TLS failure, or an answer that is not one of the API, e.g. the page of a proxy); the original error is `getPrevious()`.
 
 ```php
 try {
