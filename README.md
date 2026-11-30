@@ -18,7 +18,7 @@ The widget writes a verification token into your form. One call turns it into th
 ```php
 $tc = new TrustComponent\TrustComponent('ak_…');
 $result = $tc->captcha()->getVerificationResult($_POST['tc-verification-token']);
-if ($result->getIsVerificationPassed()) { /* … */ }
+if ($result->isVerificationPassed()) { /* … */ }
 ```
 
 Create the API key (`ak_…`) in the dashboard under the project's API keys, or under the agency's API keys to reach its client projects. The key decides which projects and modules the client can use.

@@ -61,7 +61,7 @@ final class TrustComponentTest extends TestCase
     {
         $result = $this->client(self::verificationResult())->captcha()->getVerificationResult(base64_encode(json_encode(['verificationId' => self::ID, 'clientFailover' => true])));
 
-        self::assertTrue($result->getIsVerificationPassed());
+        self::assertTrue($result->isVerificationPassed());
         self::assertSame('/captcha/v3/verifications/' . self::ID . '/results', $this->requests[0]->getUri()->getPath());
         self::assertSame('clientFailover=true', $this->requests[0]->getUri()->getQuery());
         self::assertSame('Bearer ak_test', $this->requests[0]->getHeaderLine('Authorization'));
@@ -172,7 +172,7 @@ final class TrustComponentTest extends TestCase
         self::assertCount(1, $this->warnings);
         self::assertStringContainsString('15 Jul 2027', $this->warnings[0]);
         $this->expectException(OperationRetiredException::class);
-        $tc->platform()->events()->getEvents();
+        $tc->platform()->projects()->getProjects();
     }
 
     public function testAnIntegrationThatIsNotNameSlashVersionFailsWhenTheClientIsBuilt(): void
