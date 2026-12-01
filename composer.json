@@ -5,6 +5,7 @@
     "license": "MIT",
     "homepage": "https://docs.trustcomponent.com",
     "support": {
+        "docs": "https://docs.trustcomponent.com/api/overview/",
         "source": "https://github.com/trustcomponent/trustcomponent-php"
     },
     "authors": [

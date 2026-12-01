@@ -30,12 +30,15 @@ The client is `module → resource → operation`, with the same names in every 
 ```php
 $project = $tc->platform()->projects()->getProjects()->getContent()[0];
 $tc->analytics()->websites()->getWebsites($project->getId());
-$tc->taxValidation()->validations()->createValidation($project->getId(), new TaxValidationValidationCreateParams(['countryCode' => 'DE', 'rawValue' => 'DE811569869']));
+$tc->taxValidation()->validations()->createValidation($project->getId(), new TrustComponent\Model\TaxValidationValidationCreateParams(['countryCode' => 'DE', 'rawValue' => 'DE811569869']));
 $tc->monitoring()->monitors()->pingHeartbeat($monitorId);
 $tc->platform()->events()->getEventsOfProject($project->getId());
 ```
 
-The full reference of every operation is at https://docs.trustcomponent.com.
+The full reference of every operation is at https://docs.trustcomponent.com/api/overview/. Guides per module:
+[TrustCaptcha](https://docs.trustcomponent.com/captcha/server/overview/), [TrustAnalytics](https://docs.trustcomponent.com/api/analytics/),
+[TrustMonitoring](https://docs.trustcomponent.com/api/monitoring/), [Trust VAT Checker](https://docs.trustcomponent.com/api/tax-validation/) (`taxValidation` in the client),
+[platform](https://docs.trustcomponent.com/api/platform/). Changes of every release: https://docs.trustcomponent.com/api/release-notes/.
 
 ## Configuration
 
@@ -45,14 +48,15 @@ $tc = TrustComponent\TrustComponent::builder('ak_…')
     ->build();
 ```
 
-Options: `host`, `connectTimeout`, `timeout`, `proxy`, `maxRetries`, `deprecationWarnings`, `integration`, `logger` (PSR-3), `handler` (Guzzle).
+Options: `host`, `connectTimeout`, `timeout`, `proxy`, `maxRetries`, `deprecationWarnings`, `integration`, `logger` (a callable taking the message, e.g. `fn (string $m) => $logger->warning($m)`), `handler` (Guzzle).
 
 The SDK retries only what the API reserves for retries: `429` with `Retry-After`, `502`, `503`, `504` and a lost
 connection (2 retries by default). When the API marks an operation as deprecated, it logs one warning per operation.
 
 Every write (`POST`, `PUT`, `PATCH`, `DELETE`) carries an `Idempotency-Key`, a new one per call and the same one on each of
-its retries, so a retry after a lost answer never creates or deletes twice; a repeated answer carries
-`Idempotent-Replayed: true`. Pass your own key to make a call idempotent beyond one process, e.g. with your order number:
+its retries. The VAT Checker answers a retried write with the stored first answer (`Idempotent-Replayed: true`), so a retry
+after a lost answer never creates or deletes twice; a server event batch is deduplicated by the id of each event, and a
+repeated heartbeat ping does no harm. Pass your own key to make a call idempotent beyond one process, e.g. with your order number:
 `TrustComponent::withIdempotencyKey('order-4711', fn () => $tc->taxValidation()->validations()->createValidation($projectId, $params))`.
 Every request names the SDK in `User-Agent` and `TrustComponent-Sdk`, together with the integration you set.
 
@@ -63,10 +67,17 @@ Every error is a `TrustComponent\Exception\TrustComponentException` carrying the
 `ConnectionException` means no usable answer arrived (timeout, DNS, connection refused, TLS failure, or an answer that is not one of the API, e.g. the page of a proxy); the original error is `getPrevious()`.
 
 ```php
+use TrustComponent\Exception\ConnectionException;
+use TrustComponent\Exception\ServerException;
+use TrustComponent\Exception\TrustComponentException;
+
 try {
-    $tc->captcha()->getVerificationResult($token);
-} catch (TrustComponent\Exception\NotFoundException $e) {
-    // $e->getCode() is the HTTP status, $e->errorCode the stable reason of the API
+    $result = $tc->captcha()->getVerificationResult($token);
+    // evaluate the result
+} catch (ConnectionException | ServerException $e) {
+    // TrustCaptcha unreachable: apply your failover decision
+} catch (TrustComponentException $e) {
+    // not verified: reject ($e->getCode() is the HTTP status, $e->errorCode the reason)
 }
 ```
 
