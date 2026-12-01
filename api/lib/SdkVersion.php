@@ -5,6 +5,6 @@ namespace TrustComponent;
 /** The version of this SDK and of the API it was built for. */
 final class SdkVersion
 {
-    public const SDK = '1.0.0';
-    public const API = '1.0.0';
+    public const SDK = '1.0.1';
+    public const API = '1.0.1';
 }
