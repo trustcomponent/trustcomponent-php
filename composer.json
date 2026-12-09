@@ -1,6 +1,6 @@
 {
     "name": "trustcomponent/trustcomponent-php",
-    "description": "Official TrustComponent SDK for PHP: TrustCaptcha, TrustAnalytics, TrustMonitoring, Trust VAT Checker and the platform API.",
+    "description": "Official TrustComponent SDK for PHP: TrustCaptcha, TrustConsent, TrustAnalytics, TrustMonitoring, Trust VAT Checker and the platform API.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://docs.trustcomponent.com",

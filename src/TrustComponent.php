@@ -13,6 +13,7 @@ final class TrustComponent
     public const VERSION = SdkVersion::SDK;
 
     private CaptchaModule $captcha;
+    private ConsentModule $consent;
     private AnalyticsModule $analytics;
     private MonitoringModule $monitoring;
     private TaxValidationModule $taxValidation;
@@ -35,6 +36,7 @@ final class TrustComponent
         Configuration::getDefaultConfiguration()->setBooleanFormatForQueryString(Configuration::BOOLEAN_FORMAT_STRING);
         $configuration = (new Configuration())->setHost(rtrim($s->hostValue(), '/'))->setBooleanFormatForQueryString(Configuration::BOOLEAN_FORMAT_STRING);
         $this->captcha = new CaptchaModule($client, $configuration);
+        $this->consent = new ConsentModule($client, $configuration);
         $this->analytics = new AnalyticsModule($client, $configuration);
         $this->monitoring = new MonitoringModule($client, $configuration);
         $this->taxValidation = new TaxValidationModule($client, $configuration);
@@ -61,6 +63,11 @@ final class TrustComponent
     public function captcha(): CaptchaModule
     {
         return $this->captcha;
+    }
+
+    public function consent(): ConsentModule
+    {
+        return $this->consent;
     }
 
     public function analytics(): AnalyticsModule

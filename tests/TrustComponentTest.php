@@ -17,6 +17,8 @@ use TrustComponent\Exception\OperationRetiredException;
 use TrustComponent\Exception\RateLimitException;
 use TrustComponent\Exception\TrustComponentException;
 use TrustComponent\Exception\VerificationTokenInvalidException;
+use TrustComponent\Model\PlatformProjectModuleEnum;
+use TrustComponent\Model\PlatformProjectRoleEnum;
 use TrustComponent\Model\TaxValidationValidationCreateParams;
 use TrustComponent\TrustComponent;
 
@@ -146,6 +148,18 @@ final class TrustComponentTest extends TestCase
         }
     }
 
+    public function testFurtherMembersOfTheProblemBodyAreKeptOnTheException(): void
+    {
+        $body = ['title' => 'Conflict', 'status' => 409, 'code' => 'scan_running', 'detail' => 'A scan is running', 'instance' => '/consent/v1/x', 'scanId' => self::ID];
+        try {
+            $this->client(new Response(409, ['Content-Type' => 'application/problem+json'], json_encode($body)))->taxValidation()->validationResults()->getValidationResult(self::ID);
+            self::fail('expected a ConflictException');
+        } catch (ConflictException $e) {
+            self::assertSame('scan_running', $e->errorCode);
+            self::assertSame(['scanId' => self::ID], $e->extensions);
+        }
+    }
+
     public function testAProjectLockedByTrustComponentIsItsOwnException(): void
     {
         try {
@@ -173,6 +187,16 @@ final class TrustComponentTest extends TestCase
         self::assertStringContainsString('15 Jul 2027', $this->warnings[0]);
         $this->expectException(OperationRetiredException::class);
         $tc->platform()->projects()->getProjects();
+    }
+
+    public function testAnEnumValueThisSdkDoesNotKnowYetArrivesAsTheUnknownCase(): void
+    {
+        $project = ['id' => self::ID, 'name' => 'My company', 'modules' => ['CAPTCHA', 'SOMETHING_NEW'], 'roles' => ['MEMBER', 'SOMETHING_NEW']];
+        $page = $this->client(new Response(200, ['Content-Type' => 'application/json'], json_encode(['content' => [$project], 'page' => 0, 'pageSize' => 25, 'totalElements' => 1])))
+            ->platform()->projects()->getProjects();
+
+        self::assertSame([PlatformProjectModuleEnum::CAPTCHA, PlatformProjectModuleEnum::UNKNOWN_DEFAULT_OPEN_API], $page->getContent()[0]->getModules());
+        self::assertSame([PlatformProjectRoleEnum::MEMBER, PlatformProjectRoleEnum::UNKNOWN_DEFAULT_OPEN_API], $page->getContent()[0]->getRoles());
     }
 
     public function testAnIntegrationThatIsNotNameSlashVersionFailsWhenTheClientIsBuilt(): void
@@ -221,13 +245,13 @@ final class TrustComponentTest extends TestCase
         }
     }
 
+    // No test server is ever given port 1 and an unprivileged process cannot take it, so the connection is always refused.
+    private const CLOSED_PORT = 'http://127.0.0.1:1';
+
     public function testAnUnreachableHostIsAConnectionException(): void
     {
-        $socket = stream_socket_server('tcp://127.0.0.1:0');
-        $address = stream_socket_get_name($socket, false);
-        fclose($socket);
         try {
-            TrustComponent::builder('ak_test')->host("http://{$address}")->maxRetries(0)->build()->captcha()->verifications()->getResult(self::ID);
+            TrustComponent::builder('ak_test')->host(self::CLOSED_PORT)->maxRetries(0)->build()->captcha()->verifications()->getResult(self::ID);
             self::fail('expected a ConnectionException');
         } catch (ConnectionException $e) {
             self::assertInstanceOf(ConnectException::class, $e->getPrevious());

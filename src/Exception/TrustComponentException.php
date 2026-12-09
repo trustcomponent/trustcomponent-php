@@ -2,9 +2,15 @@
 
 namespace TrustComponent\Exception;
 
-/** Every error the SDK raises. `status` is the HTTP status (0 when no response arrived), `code` the stable reason of the API. */
+/**
+ * Every error the SDK raises. `status` is the HTTP status (0 when no response arrived), `errorCode` the stable reason of the API,
+ * `extensions` the further members of the problem body, e.g. `scanId` on `409 scan_running`.
+ */
 class TrustComponentException extends \RuntimeException
 {
+    private const STANDARD_PROBLEM_MEMBERS = ['type', 'title', 'status', 'detail', 'instance', 'code'];
+
+    /** @param array<string, mixed> $extensions */
     public function __construct(
         string $message,
         public readonly int $status,
@@ -12,6 +18,7 @@ class TrustComponentException extends \RuntimeException
         public readonly ?string $detail,
         public readonly ?int $retryAfterSeconds = null,
         ?\Throwable $previous = null,
+        public readonly array $extensions = [],
     ) {
         parent::__construct($message, $status, $previous);
     }
@@ -21,9 +28,10 @@ class TrustComponentException extends \RuntimeException
     {
         $code = isset($problem['code']) && is_string($problem['code']) ? $problem['code'] : null;
         $detail = isset($problem['detail']) && is_string($problem['detail']) ? $problem['detail'] : null;
+        $extensions = array_diff_key($problem ?? [], array_flip(self::STANDARD_PROBLEM_MEMBERS));
         $message = $status === 407 ? 'The proxy answered 407 Proxy Authentication Required: check the proxy credentials' : "TrustComponent API answered {$status}" . ($code ? " ({$code})" : '') . ($detail ? ": {$detail}" : '');
         if ($status === 410 && $code === 'operation_retired') {
-            return new OperationRetiredException("{$message}. Update the TrustComponent SDK.", $status, $code, $detail);
+            return new OperationRetiredException("{$message}. Update the TrustComponent SDK.", $status, $code, $detail, extensions: $extensions);
         }
         $class = match (true) {
             $status === 400, $status === 422 => InvalidRequestException::class,
@@ -38,6 +46,6 @@ class TrustComponentException extends \RuntimeException
             $status >= 500 => ServerException::class,
             default => self::class,
         };
-        return new $class($message, $status, $code, $detail, $retryAfterSeconds);
+        return new $class($message, $status, $code, $detail, $retryAfterSeconds, extensions: $extensions);
     }
 }
